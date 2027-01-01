@@ -60,14 +60,7 @@ See [docs/api.md](docs/api.md) for full request/response schemas and [docs/threa
 
 ## Screenshots
 
-### SOC Dashboard — Overview
-![AuthOps SOC Overview](docs/screenshots/dashboard-overview.png)
 
-### Security Alerts Triage
-![AuthOps Security Alerts](docs/screenshots/dashboard-alerts.png)
-
-### Threat Detection Rules & Risk Weights
-![AuthOps Threat Detection](docs/screenshots/dashboard-detection.png)
 
 ### Prometheus Targets & Grafana
 ![AuthOps Prometheus Targets](docs/screenshots/prometheus-targets.png)
