@@ -1,0 +1,122 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: authops-postgres
+    environment:
+      POSTGRES_DB: ${AUTHOPS_DB_NAME:-authops}
+      POSTGRES_USER: ${AUTHOPS_DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${AUTHOPS_DB_PASSWORD:?AUTHOPS_DB_PASSWORD must be set}
+    volumes:
+      - authops_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AUTHOPS_DB_USERNAME:-postgres} -d ${AUTHOPS_DB_NAME:-authops}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  kafka:
+    image: apache/kafka:3.8.1
+    container_name: authops-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    volumes:
+      - authops_kafka:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2
+    container_name: authops-keycloak
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-admin123}
+      KC_SPI_EVENTS_LISTENER_AUTHOPS_LISTENER_BACKEND_URL: ${AUTHOPS_BACKEND_URL:-http://authops-backend:8081/api/v1/events}
+      KC_SPI_EVENTS_LISTENER_AUTHOPS_LISTENER_CONNECT_TIMEOUT_MILLIS: ${AUTHOPS_CONNECT_TIMEOUT_MILLIS:-500}
+      KC_SPI_EVENTS_LISTENER_AUTHOPS_LISTENER_REQUEST_TIMEOUT_MILLIS: ${AUTHOPS_REQUEST_TIMEOUT_MILLIS:-1000}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../keycloak-extension/authops-keycloak-listener/target/authops-keycloak-listener-1.0.0-SNAPSHOT.jar:/opt/keycloak/providers/authops-keycloak-listener.jar:ro
+    restart: unless-stopped
+
+  authops-backend:
+    build:
+      context: ../authops-backend
+    container_name: authops-backend
+    environment:
+      AUTHOPS_DB_HOST: postgres
+      AUTHOPS_DB_PORT: 5432
+      AUTHOPS_DB_NAME: ${AUTHOPS_DB_NAME:-authops}
+      AUTHOPS_DB_USERNAME: ${AUTHOPS_DB_USERNAME:-postgres}
+      AUTHOPS_DB_PASSWORD: ${AUTHOPS_DB_PASSWORD:?AUTHOPS_DB_PASSWORD must be set}
+      AUTHOPS_KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/authops/protocol/openid-connect/certs
+      AUTHOPS_KAFKA_ENABLED: ${AUTHOPS_KAFKA_ENABLED:-true}
+      AUTHOPS_KAFKA_BOOTSTRAP_SERVERS: ${AUTHOPS_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  authops-frontend:
+    build:
+      context: ../authops-frontend
+    container_name: authops-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      authops-backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: authops-prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - authops_prometheus:/prometheus
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: authops-grafana
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - authops_grafana:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  authops_pgdata:
+  authops_kafka:
+  authops_prometheus:
+  authops_grafana:

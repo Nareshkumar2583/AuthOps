@@ -1,0 +1,32 @@
+{
+  "title": "AuthOps Security & Ingestion Overview",
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Events Ingested (Success)",
+      "targets": [{ "expr": "sum(authops_events_ingested_total{status=\"success\"})", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Events Ingested (Failure)",
+      "targets": [{ "expr": "sum(authops_events_ingested_total{status=\"failure\"})", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "HTTP Request Latency (p95)",
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le))", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Detections Triggered by Rule",
+      "targets": [{ "expr": "sum by (rule_id) (rate(authops_detections_triggered_total[5m]))", "refId": "A" }]
+    }
+  ]
+}

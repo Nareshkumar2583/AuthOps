@@ -1,0 +1,90 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: authops-backend
+  datasource:
+    url: jdbc:postgresql://${AUTHOPS_DB_HOST:localhost}:${AUTHOPS_DB_PORT:5432}/${AUTHOPS_DB_NAME:authops}
+    username: ${AUTHOPS_DB_USERNAME:postgres}
+    password: ${AUTHOPS_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTHOPS_KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/authops/protocol/openid-connect/certs}
+  kafka:
+    bootstrap-servers: ${AUTHOPS_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    listener:
+      auto-startup: ${AUTHOPS_KAFKA_ENABLED:false}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+    consumer:
+      group-id: authops-backend
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.authops.backend.kafka
+        spring.json.value.default.type: com.authops.backend.kafka.AuthEventMessage
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
+
+authops:
+  kafka:
+    enabled: ${AUTHOPS_KAFKA_ENABLED:false}
+    topics:
+      events: authops.authentication.events
+      detections: authops.security.detections
+      alerts: authops.security.alerts
+      dead-letter: authops.dead-letter
+    retry-backoff-millis: 500
+    max-retries: 2
+  detection:
+    max-tracked-event-ids: 10000
+    max-tracked-keys: 5000
+    max-events-per-key: 500
+    repeated-ip-threshold: 5
+    brute-force:
+      threshold: 10
+      window: 5m
+    password-spray:
+      distinct-accounts-threshold: 20
+      window: 5m
+    failure-spike:
+      threshold: 50
+      window: 5m
+      baseline-multiplier: 2.0
+      min-baseline-windows: 3
+      max-baseline-windows: 12
+    risk-weights:
+      repeated-failed-attempts: 25
+      multiple-accounts-targeted: 30
+      repeated-source-ip-activity: 20
+      failure-spike: 15
+      correlated-signals: 10

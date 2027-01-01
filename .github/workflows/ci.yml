@@ -1,0 +1,51 @@
+name: AuthOps CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build and test Keycloak extension
+        working-directory: keycloak-extension/authops-keycloak-listener
+        run: mvn -B test package
+      - name: Build and test Spring Boot backend
+        working-directory: authops-backend
+        run: mvn -B test
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: authops-frontend/package-lock.json
+      - name: Install, test, and build frontend
+        working-directory: authops-frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+  docker-validate:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Dockerfiles and Compose config
+        working-directory: infrastructure
+        run: |
+          cp .env.example .env
+          docker compose config -q
