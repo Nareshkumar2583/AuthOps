@@ -75,4 +75,14 @@ npm run build
 
 - See [docs/security.md](docs/security.md) for RBAC, token handling, and production TLS requirements.
 - Sliding-window detection state is in-memory per backend instance (Kafka Streams / Redis state stores are planned for horizontal scaling).
-- Load tests (`k6`) and live Docker Compose full-stack startup should be executed on the target host environment.
+
+## Module Documentation
+
+- [Backend Collector & Detection](authops-backend/README.md)
+- [React SOC Dashboard](authops-frontend/README.md)
+- [Keycloak Event Listener SPI](keycloak-extension/authops-keycloak-listener/README.md)
+- [Infrastructure & Docker Compose](infrastructure/README.md)
+
+## Code of Conduct
+
+This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
